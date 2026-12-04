@@ -337,5 +337,66 @@ class TestDownloadIntegrityAndCleanup(unittest.TestCase):
         self.assertFalse(os.path.exists(filepath))
 
 
+class TestPlaylistMergedMP3(unittest.TestCase):
+    def test_playlist_info_exposes_merged_mp3_preset(self):
+        playlist_url = "https://youtube.com/playlist?list=PLUi4yvT_TgvA"
+        mock_ydl = MagicMock()
+        mock_ydl.__enter__.return_value = mock_ydl
+        mock_ydl.extract_info.return_value = {
+            "_type": "playlist",
+            "title": "Bihari",
+            "uploader": "Channel Name",
+            "entries": [
+                {"id": "vid1", "title": "Song 1", "thumbnails": [{"url": "https://i.ytimg.com/vi/vid1/hqdefault.jpg"}]},
+                {"id": "vid2", "title": "Song 2"},
+            ],
+        }
+        with patch("yt_dlp.YoutubeDL", return_value=mock_ydl):
+            info = get_media_info(playlist_url)
+        self.assertEqual(info["platform"], "YouTube Playlist")
+        self.assertIn("2 tracks", info["title"])
+        self.assertEqual(len(info["presets"]), 1)
+        self.assertEqual(info["presets"][0]["id"], "playlist_mp3_merged")
+        self.assertTrue(info["presets"][0]["is_audio"])
+
+    def test_playlist_merged_mp3_download_and_cleanup(self):
+        playlist_url = "https://youtube.com/playlist?list=PLUi4yvT_TgvA"
+
+        def fake_ydl_factory(opts):
+            outtmpl = opts["outtmpl"]
+            tmp_dir = os.path.dirname(outtmpl)
+            mock_ydl = MagicMock()
+            mock_ydl.__enter__.return_value = mock_ydl
+
+            def fake_extract(u, download=True):
+                for idx in ("0001_a.mp3", "0002_b.mp3"):
+                    with open(os.path.join(tmp_dir, idx), "wb") as f:
+                        f.write(b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x00" * 10)
+                return {"title": "Bihari"}
+
+            mock_ydl.extract_info.side_effect = fake_extract
+            return mock_ydl
+
+        def fake_ffmpeg_run(cmd, capture_output=True, text=True):
+            output_path = cmd[-1]
+            with open(output_path, "wb") as f:
+                f.write(b"MERGED_MP3_BYTES")
+            res = MagicMock()
+            res.returncode = 0
+            res.stderr = ""
+            return res
+
+        with patch("shutil.which", return_value="/usr/bin/ffmpeg"), \
+             patch("yt_dlp.YoutubeDL", side_effect=fake_ydl_factory), \
+             patch("subprocess.run", side_effect=fake_ffmpeg_run):
+            result = download_media(playlist_url, format_spec="playlist_mp3_merged", is_audio=True)
+
+        self.assertTrue(os.path.exists(result["filepath"]))
+        self.assertEqual(result["filename"], "Bihari_Playlist.mp3")
+        self.assertGreater(result["filesize"], 0)
+        remove_temp_file(result["filepath"])
+        self.assertFalse(os.path.exists(result["filepath"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -646,6 +646,23 @@ def cleanup_temp_req_files(req_id: str):
     except Exception:
         pass
 
+def _is_youtube_playlist_url(url: str) -> bool:
+    """Return True when the URL explicitly targets a YouTube playlist."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except Exception:
+        return False
+    host = (parsed.hostname or "").lower()
+    if "youtube.com" not in host and "youtu.be" not in host:
+        return False
+    params = urllib.parse.parse_qs(parsed.query)
+    if "/playlist" in parsed.path.lower() and "list" in params:
+        return True
+    if "list" in params and "v" not in params:
+        return True
+    return False
+
+
 def get_media_info(url: str) -> Dict[str, Any]:
     """Extract metadata and available qualities for a given URL."""
     # Test video shortcut for CI environments where external DNS may fail
@@ -667,11 +684,14 @@ def get_media_info(url: str) -> Dict[str, Any]:
             "audio_formats": []
         }
 
+    is_playlist = _is_youtube_playlist_url(url)
+
     ydl_opts: Dict[str, Any] = {
         'quiet': True,
         'no_warnings': True,
         'skip_download': True,
-        'extract_flat': False,
+        'extract_flat': 'in_playlist' if is_playlist else False,
+        'noplaylist': not is_playlist,
         'extractor_args': {
             'youtube': {
                 'player_client': ['android', 'ios', 'tv']
@@ -753,11 +773,50 @@ def get_media_info(url: str) -> Dict[str, Any]:
                 return fallback
         raise ValueError("Could not retrieve media details.")
 
-    # If playlist or multiple entries, pick the first
-    if 'entries' in info and info['entries']:
-        entry = info['entries'][0]
-        if entry:
-            info = entry
+    # If this is a YouTube playlist, return merged-MP3 playlist metadata instead of only the first entry
+    if 'entries' in info and info['entries'] is not None:
+        entries = [e for e in info['entries'] if e]
+        if is_playlist or info.get('_type') == 'playlist' or len(entries) > 1:
+            if not entries:
+                raise ValueError("This playlist has no downloadable videos.")
+            playlist_title = info.get('title') or "YouTube Playlist"
+            track_count = len(entries)
+            uploader = info.get('uploader') or info.get('channel') or "YouTube Playlist"
+            thumbnail = info.get('thumbnail') or ""
+            if not thumbnail and info.get('thumbnails'):
+                thumbnail = info['thumbnails'][-1].get('url') or ""
+            if not thumbnail:
+                first_thumbs = entries[0].get('thumbnails') or []
+                thumbnail = entries[0].get('thumbnail') or (first_thumbs[-1].get('url') if first_thumbs else "")
+            return {
+                "title": f"{playlist_title} ({track_count} tracks)",
+                "thumbnail": thumbnail,
+                "duration": f"{track_count} videos",
+                "uploader": uploader,
+                "platform": "YouTube Playlist",
+                "url": url,
+                "presets": [
+                    {
+                        "id": "playlist_mp3_merged",
+                        "name": f"Full Playlist as Single MP3 ({track_count} tracks)",
+                        "ext": "mp3",
+                        "badge": "Merged MP3",
+                        "is_audio": True,
+                    }
+                ],
+                "formats": [],
+                "audio_formats": [
+                    {
+                        "id": "playlist_mp3_merged",
+                        "quality": "192 kbps (Merged)",
+                        "ext": "mp3",
+                        "size": "Auto",
+                        "type": "audio",
+                    }
+                ],
+            }
+        if entries:
+            info = entries[0]
 
     title = info.get('title') or "Untitled Media"
     thumbnail = info.get('thumbnail') or ""
@@ -839,9 +898,98 @@ def get_media_info(url: str) -> Dict[str, Any]:
         "audio_formats": audio_options[:2]
     }
 
+def download_playlist_merged_mp3(url: str, req_id: str) -> Dict[str, Any]:
+    """Download all audio tracks in a playlist and merge them into a single MP3 file."""
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        raise ValueError("FFmpeg is required to merge playlist tracks into a single MP3 file.")
+
+    tmp_dir = os.path.join(DOWNLOAD_DIR, f"{req_id}_playlist")
+    os.makedirs(tmp_dir, exist_ok=True)
+
+    ydl_opts: Dict[str, Any] = {
+        "format": "bestaudio/best",
+        "outtmpl": os.path.join(tmp_dir, "%(playlist_index)04d_%(id)s.%(ext)s"),
+        "ignoreerrors": True,
+        "noplaylist": False,
+        "quiet": True,
+        "no_warnings": True,
+        "continuedl": True,
+        "retries": 3,
+        "fragment_retries": 3,
+        "postprocessors": [
+            {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "mp3",
+                "preferredquality": "192",
+            }
+        ],
+        "postprocessor_args": {
+            "extractaudio": ["-ar", "44100", "-ac", "2"],
+        },
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "ios", "tv"],
+            }
+        },
+    }
+
+    cookie_file = get_cookies_filepath()
+    if cookie_file:
+        ydl_opts["cookiefile"] = cookie_file
+
+    proxy = os.environ.get("YOUTUBE_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")
+    if proxy and proxy.strip():
+        ydl_opts["proxy"] = proxy.strip()
+
+    playlist_title = "Playlist"
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            if info and info.get("title"):
+                playlist_title = info["title"]
+
+        mp3_files = sorted(
+            os.path.join(tmp_dir, f)
+            for f in os.listdir(tmp_dir)
+            if f.endswith(".mp3") and os.path.getsize(os.path.join(tmp_dir, f)) > 0
+        )
+        if not mp3_files:
+            raise ValueError("Could not download any audio tracks from this playlist.")
+
+        safe_title = sanitize_filename(playlist_title)
+        display_name = f"{safe_title}_Playlist.mp3"
+        final_mp3 = os.path.join(DOWNLOAD_DIR, f"{req_id}_{display_name}")
+
+        list_file = os.path.join(tmp_dir, "concat_list.txt")
+        with open(list_file, "w", encoding="utf-8") as f:
+            for path in mp3_files:
+                escaped = path.replace("'", "'\\''")
+                f.write(f"file '{escaped}'\n")
+
+        res = subprocess.run(
+            [ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", list_file, "-c", "copy", final_mp3],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0 or not os.path.exists(final_mp3) or os.path.getsize(final_mp3) == 0:
+            raise ValueError(f"FFmpeg failed to merge playlist MP3: {res.stderr[-300:]}")
+
+        return {
+            "filepath": final_mp3,
+            "filename": display_name,
+            "filesize": os.path.getsize(final_mp3),
+            "title": playlist_title,
+        }
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def download_media(url: str, format_spec: str, is_audio: bool = False) -> Dict[str, Any]:
     """Download the media file to the temporary downloads directory and return filepath."""
     req_id = uuid.uuid4().hex[:8]
+    if format_spec == "playlist_mp3_merged":
+        return download_playlist_merged_mp3(url, req_id)
     out_template = os.path.join(DOWNLOAD_DIR, f"{req_id}_%(title).50s.%(ext)s")
 
         # Test video shortcut for CI environments where external DNS may fail

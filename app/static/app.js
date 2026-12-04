@@ -222,8 +222,12 @@
         is_audio: String(isAudio),
       });
       const downloadUrl = `/api/download?${query}`;
+      const statusMessage =
+        formatSpec === 'playlist_mp3_merged'
+          ? 'Downloading & merging all playlist tracks into one MP3… Please wait (this may take a few minutes).'
+          : 'Starting download… If it does not appear, check Downloads or retry here.';
       setDownloadStatus(
-        'Starting download… If it does not appear, check Downloads or retry here.',
+        statusMessage,
         false,
         downloadUrl,
       );
