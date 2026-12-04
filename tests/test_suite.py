@@ -358,6 +358,8 @@ class TestPlaylistMergedMP3(unittest.TestCase):
         self.assertEqual(len(info["presets"]), 1)
         self.assertEqual(info["presets"][0]["id"], "playlist_mp3_merged")
         self.assertTrue(info["presets"][0]["is_audio"])
+        self.assertEqual(len(info["playlist_tracks"]), 2)
+        self.assertEqual(info["playlist_tracks"][0]["url"], "https://www.youtube.com/watch?v=vid1")
 
     def test_playlist_merged_mp3_download_and_cleanup(self):
         playlist_url = "https://youtube.com/playlist?list=PLUi4yvT_TgvA"

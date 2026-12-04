@@ -788,6 +788,21 @@ def get_media_info(url: str) -> Dict[str, Any]:
             if not thumbnail:
                 first_thumbs = entries[0].get('thumbnails') or []
                 thumbnail = entries[0].get('thumbnail') or (first_thumbs[-1].get('url') if first_thumbs else "")
+            playlist_tracks = []
+            for idx, entry in enumerate(entries, start=1):
+                entry_id = entry.get("id") or ""
+                entry_url = entry.get("url") or entry.get("webpage_url") or ""
+                if entry_url and not entry_url.startswith(("http://", "https://")) and entry_id:
+                    entry_url = f"https://www.youtube.com/watch?v={entry_id}"
+                elif not entry_url and entry_id:
+                    entry_url = f"https://www.youtube.com/watch?v={entry_id}"
+                if entry_url:
+                    playlist_tracks.append({
+                        "index": idx,
+                        "id": entry_id,
+                        "title": entry.get("title") or f"Track {idx}",
+                        "url": entry_url,
+                    })
             return {
                 "title": f"{playlist_title} ({track_count} tracks)",
                 "thumbnail": thumbnail,
@@ -795,6 +810,7 @@ def get_media_info(url: str) -> Dict[str, Any]:
                 "uploader": uploader,
                 "platform": "YouTube Playlist",
                 "url": url,
+                "playlist_tracks": playlist_tracks,
                 "presets": [
                     {
                         "id": "playlist_mp3_merged",
@@ -808,7 +824,7 @@ def get_media_info(url: str) -> Dict[str, Any]:
                 "audio_formats": [
                     {
                         "id": "playlist_mp3_merged",
-                        "quality": "192 kbps (Merged)",
+                        "quality": "128 kbps (Merged)",
                         "ext": "mp3",
                         "size": "Auto",
                         "type": "audio",
@@ -985,11 +1001,50 @@ def download_playlist_merged_mp3(url: str, req_id: str) -> Dict[str, Any]:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def _normalize_concat_mp3_result(result: Dict[str, Any], req_id: str) -> Dict[str, Any]:
+    """Re-encode an audio file to headerless CBR MP3 frames so browser Blob concatenation is seamless."""
+    src_path = result.get("filepath")
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not src_path or not os.path.exists(src_path) or not ffmpeg_bin:
+        return result
+
+    base_name = os.path.splitext(result.get("filename") or "track.mp3")[0] + ".mp3"
+    dst_path = os.path.join(DOWNLOAD_DIR, f"{req_id}_concat_{base_name}")
+    try:
+        res = subprocess.run(
+            [
+                ffmpeg_bin, "-y", "-i", src_path, "-vn",
+                "-ar", "44100", "-ac", "2", "-b:a", "128k",
+                "-write_xing", "0", "-id3v2_version", "0",
+                "-f", "mp3", dst_path,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0 and os.path.exists(dst_path) and os.path.getsize(dst_path) > 0:
+            try:
+                if os.path.abspath(src_path) != os.path.abspath(dst_path):
+                    os.remove(src_path)
+            except Exception:
+                pass
+            return {
+                "filepath": dst_path,
+                "filename": base_name,
+                "filesize": os.path.getsize(dst_path),
+            }
+    except Exception:
+        pass
+    return result
+
+
 def download_media(url: str, format_spec: str, is_audio: bool = False) -> Dict[str, Any]:
     """Download the media file to the temporary downloads directory and return filepath."""
     req_id = uuid.uuid4().hex[:8]
     if format_spec == "playlist_mp3_merged":
         return download_playlist_merged_mp3(url, req_id)
+    is_playlist_track = format_spec == "playlist_track_mp3"
+    if is_playlist_track:
+        is_audio = True
     out_template = os.path.join(DOWNLOAD_DIR, f"{req_id}_%(title).50s.%(ext)s")
 
         # Test video shortcut for CI environments where external DNS may fail
@@ -1015,6 +1070,7 @@ def download_media(url: str, format_spec: str, is_audio: bool = False) -> Dict[s
         'quiet': False,
         'no_warnings': True,
         'restrictfilenames': True,
+        'noplaylist': is_playlist_track,
         'extractor_args': {
             'youtube': {
                 'player_client': ['android', 'ios', 'tv']
@@ -1126,7 +1182,7 @@ def download_media(url: str, format_spec: str, is_audio: bool = False) -> Dict[s
         if not info and platform == "YouTube":
             yt_fallback = download_youtube_fallback(url, req_id, is_audio=is_audio)
             if yt_fallback:
-                return yt_fallback
+                return _normalize_concat_mp3_result(yt_fallback, req_id) if is_playlist_track else yt_fallback
 
         if not info:
             cleanup_temp_req_files(req_id)
@@ -1174,14 +1230,15 @@ def download_media(url: str, format_spec: str, is_audio: bool = False) -> Dict[s
         if platform == "YouTube":
             yt_fallback = download_youtube_fallback(url, req_id, is_audio=is_audio)
             if yt_fallback and os.path.exists(yt_fallback["filepath"]) and os.path.getsize(yt_fallback["filepath"]) > 0:
-                return yt_fallback
+                return _normalize_concat_mp3_result(yt_fallback, req_id) if is_playlist_track else yt_fallback
         raise FileNotFoundError("Downloaded media file could not be located or is empty.")
 
     clean_name = os.path.basename(filename)
     display_name = clean_name.replace(f"{req_id}_", "")
 
-    return {
+    final_result = {
         "filepath": filename,
         "filename": display_name,
         "filesize": os.path.getsize(filename)
     }
+    return _normalize_concat_mp3_result(final_result, req_id) if is_playlist_track else final_result

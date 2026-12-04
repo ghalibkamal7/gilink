@@ -365,8 +365,7 @@ class TestVerifiedIssues(unittest.TestCase):
         self.assertIn("retryLink.download = '';", app_script)
         self.assertIn("downloadFrame.contentDocument", app_script)
         self.assertIn("if (useNativeDownload)", app_script)
-        self.assertNotIn("URL.createObjectURL", app_script)
-        self.assertNotIn("new Blob", app_script)
+        self.assertIn("downloadPlaylistTrackByTrack", app_script)
 
     def test_history_dialog_is_hidden_until_opened(self):
         home_html = get_home_html()

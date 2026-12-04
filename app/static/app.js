@@ -133,7 +133,7 @@
       renderHistory();
     };
 
-    const buildFormatButton = (preset, url) => {
+    const buildFormatButton = (preset, url, info = null) => {
       const button = document.createElement('button');
       const isAudio = preset.is_audio === true || preset.type === 'audio' || preset.ext === 'mp3';
       button.className = `format-button ${isAudio ? 'is-audio' : 'is-video'}`;
@@ -174,7 +174,17 @@
         'aria-label',
         `Download ${name.textContent}${accessibleDetails.length ? `, ${accessibleDetails.join(', ')}` : ''}`,
       );
-      button.addEventListener('click', () => downloadMedia(url, preset.id, isAudio, button));
+      button.addEventListener('click', () => {
+        if (
+          preset.id === 'playlist_mp3_merged' &&
+          Array.isArray(info?.playlist_tracks) &&
+          info.playlist_tracks.length > 0
+        ) {
+          downloadPlaylistTrackByTrack(info.playlist_tracks, info.title || 'Playlist', button);
+        } else {
+          downloadMedia(url, preset.id, isAudio, button);
+        }
+      });
       return button;
     };
 
@@ -212,6 +222,69 @@
       });
       document.body.append(downloadFrame);
       return downloadFrame;
+    };
+
+    const downloadPlaylistTrackByTrack = async (tracks, playlistTitle, button) => {
+      button.disabled = true;
+      const chunks = [];
+      let skipped = 0;
+
+      try {
+        for (let i = 0; i < tracks.length; i += 1) {
+          const track = tracks[i];
+          setDownloadStatus(
+            `Downloading track ${i + 1} / ${tracks.length}: ${track.title || 'Track'}…`,
+          );
+          const query = new URLSearchParams({
+            url: track.url,
+            format_spec: 'playlist_track_mp3',
+            is_audio: 'true',
+          });
+          try {
+            const resp = await fetch(`/api/download?${query}`);
+            if (!resp.ok) {
+              skipped += 1;
+              continue;
+            }
+            const buf = await resp.arrayBuffer();
+            if (buf.byteLength > 0) {
+              chunks.push(buf);
+            } else {
+              skipped += 1;
+            }
+          } catch {
+            skipped += 1;
+          }
+        }
+
+        if (!chunks.length) {
+          setDownloadStatus('Could not download any tracks from this playlist.', true);
+          return;
+        }
+
+        setDownloadStatus(`Merging ${chunks.length} tracks into one MP3 file…`);
+        const mergedBlob = new Blob(chunks, { type: 'audio/mpeg' });
+        const cleanTitle = (playlistTitle || 'Playlist')
+          .replace(/\s*\(\d+\s*tracks?\)\s*$/i, '')
+          .replace(/[^\w\s.-]/g, '_')
+          .trim()
+          .replace(/\s+/g, '_')
+          .slice(0, 60) || 'Playlist';
+        const blobUrl = URL.createObjectURL(mergedBlob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = `${cleanTitle}_Playlist.mp3`;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+        setDownloadStatus(
+          `Done! Merged ${chunks.length} tracks into one MP3${skipped ? ` (${skipped} unavailable skipped)` : ''}.`,
+        );
+      } finally {
+        button.disabled = false;
+      }
     };
 
     const downloadMedia = (url, formatSpec, isAudio, button) => {
@@ -304,7 +377,7 @@
           }
         }
         const presets = Array.isArray(info.presets) ? info.presets : [];
-        formatPresets.replaceChildren(...presets.map((preset) => buildFormatButton(preset, url)));
+        formatPresets.replaceChildren(...presets.map((preset) => buildFormatButton(preset, url, info)));
         formatCount.textContent = presets.length ? `${presets.length} ${presets.length === 1 ? 'option' : 'options'}` : '';
         if (!presets.length) {
           const empty = document.createElement('p');
