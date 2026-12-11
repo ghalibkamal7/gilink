@@ -53,6 +53,7 @@ try:
     from .pages import (
         render_layout,
         get_home_html,
+        get_guides_html,
         get_about_html,
         get_privacy_html,
         get_terms_html,
@@ -65,6 +66,7 @@ except ImportError:
     from pages import (
         render_layout,
         get_home_html,
+        get_guides_html,
         get_about_html,
         get_privacy_html,
         get_terms_html,
@@ -176,6 +178,17 @@ async def dmca_page():
     )
     return HTMLResponse(content=html)
 
+@app.get("/guides", response_class=HTMLResponse)
+async def guides_page():
+    html = render_layout(
+        title="Media Format & Troubleshooting Guides - GI LINK",
+        description="Learn about MP4 vs WebM video containers, MP3 audio bitrates, playlist merging, and troubleshooting public media links.",
+        canonical_path="/guides",
+        content_html=get_guides_html(),
+        extra_scripts=SUBPAGE_SCRIPTS
+    )
+    return HTMLResponse(content=html)
+
 @app.get("/contact", response_class=HTMLResponse)
 async def contact_page():
     html = render_layout(
@@ -211,6 +224,11 @@ SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
     <loc>https://gilinkdl.vercel.app/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://gilinkdl.vercel.app/guides</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://gilinkdl.vercel.app/about</loc>

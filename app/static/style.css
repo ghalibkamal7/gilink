@@ -173,7 +173,16 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .steps-list h3 { margin: 0; font-size: 14px; letter-spacing: -.02em; }
 .steps-list p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
 
-.faq-section { background: #fff; }
+.faq-section { border-top: 1px solid var(--line); background: #fff; }
+.guides-section { border-top: 1px solid var(--line); background: #fff; }
+.guides-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 32px; }
+.guide-card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--page); }
+.guide-tag { display: inline-block; margin-bottom: 10px; color: var(--brand); font-size: 10px; font-weight: 720; letter-spacing: .07em; text-transform: uppercase; }
+.guide-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 670; letter-spacing: -.02em; }
+.guide-card p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.75; }
+.guides-cta { margin-top: 24px; text-align: center; }
+.guides-cta a { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); font-size: 12.5px; font-weight: 650; }
+.guides-cta a:hover { text-decoration: underline; }
 .faq-grid { grid-template-columns: .65fr 1.35fr; }
 .faq-grid > .section-heading { text-align: left; }
 .faq-list details { border-bottom: 1px solid var(--line); }
@@ -258,6 +267,7 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
   .primary-nav .history-trigger { width: 100%; margin-top: 10px; text-align: left; }
   .primary-nav .nav-cta { justify-content: center; margin-top: 12px; }
   .hero-grid { grid-template-columns: 1fr; gap: 33px; padding-block: 54px 38px; }
+  .guides-grid { grid-template-columns: 1fr; }
   .hero-copy { max-width: 520px; }
   .hero h1 { font-size: clamp(40px, 10vw, 55px); }
   .hero-description { margin-top: 16px; font-size: 14px; }
@@ -360,8 +370,10 @@ body[data-ui-mode="classic"] .form-error { text-align: left; }
 body[data-ui-mode="classic"] .submit-button { width: auto; flex: 0 0 auto; min-height: 49px; margin-top: 0; padding-inline: 21px; background: linear-gradient(110deg, #4f46e5, #7c3aed); }
 body[data-ui-mode="classic"] .platforms-section,
 body[data-ui-mode="classic"] .how-section,
+body[data-ui-mode="classic"] .guides-section,
 body[data-ui-mode="classic"] .faq-section,
 body[data-ui-mode="classic"] .site-footer { border-color: var(--line); background: var(--page); }
+body[data-ui-mode="classic"] .guide-card { border-color: var(--line); background: #111827; }
 body[data-ui-mode="classic"] .platforms-section { padding-block: 12px 24px; }
 body[data-ui-mode="classic"] .platforms-section .section-heading .eyebrow { margin-bottom: 8px; color: var(--muted); }
 body[data-ui-mode="classic"] .platforms-section .section-heading h2 { display: none; }

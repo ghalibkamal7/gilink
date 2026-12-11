@@ -69,6 +69,7 @@ def render_layout(
         <a href="/">Home</a>
         <a href="/#platforms">Platforms</a>
         <a href="/#how-it-works">How it works</a>
+        <a href="/guides">Guides</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
         {history_action}
@@ -87,6 +88,7 @@ def render_layout(
         <p>Tools for working with public media links.</p>
       </div>
       <nav class="footer-nav" aria-label="Footer navigation">
+        <a href="/guides">Guides</a>
         <a href="/about">About</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
@@ -214,6 +216,41 @@ def get_home_html() -> str:
       </div>
     </section>
 
+    <section class="section guides-section" id="guides">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">MEDIA &amp; FORMAT GUIDES</p>
+          <h2>Choosing the right format</h2>
+          <p>Practical notes on containers, audio bitrates, playlist merging, and public link troubleshooting.</p>
+        </div>
+        <div class="guides-grid">
+          <article class="guide-card">
+            <span class="guide-tag">Video Formats</span>
+            <h3>MP4 vs. WebM &amp; Progressive Streams</h3>
+            <p>MP4 (H.264 video with AAC audio) offers the widest playback compatibility across iOS, Android, macOS, and Windows. When high-resolution video and audio are delivered separately by a platform, GI LINK muxes both streams with FFmpeg into a single MP4 file; when FFmpeg is unavailable, it selects a progressive stream that already contains audio.</p>
+          </article>
+          <article class="guide-card">
+            <span class="guide-tag">Audio Quality</span>
+            <h3>MP3 Extraction &amp; Original Audio</h3>
+            <p>Audio-only downloads extract the cleanest source stream available. When server-side FFmpeg conversion is active, audio is encoded to standard MP3 (up to 192 kbps) for universal music player support. Otherwise, the original M4A or WebM/Opus stream is preserved without unnecessary re-encoding.</p>
+          </article>
+          <article class="guide-card">
+            <span class="guide-tag">Playlists</span>
+            <h3>Merging Playlists into One MP3</h3>
+            <p>When you paste a public YouTube playlist link, GI LINK can fetch tracks sequentially and normalize each track to 44.1 kHz stereo MP3 frames before combining them into a single downloadable file. Unavailable or deleted entries are skipped automatically so the rest of your playlist finishes cleanly.</p>
+          </article>
+          <article class="guide-card">
+            <span class="guide-tag">Troubleshooting</span>
+            <h3>Why Some Public Links Fail</h3>
+            <p>Even public pages can return temporary errors if the creator restricted embedding, the post is region-locked, or the source platform rate-limits cloud server IPs. Checking that the post opens in an incognito browser window and retrying with a direct canonical URL resolves most issues.</p>
+          </article>
+        </div>
+        <div class="guides-cta">
+          <a href="/guides">Read the complete format &amp; troubleshooting guide <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
     <section class="section faq-section" id="faq">
       <div class="container faq-grid">
         <div class="section-heading">
@@ -221,10 +258,11 @@ def get_home_html() -> str:
           <h2>Questions,<br>answered.</h2>
         </div>
         <div class="faq-list">
-          <details><summary>Which links can I use?<span aria-hidden="true">+</span></summary><p>GI LINK uses yt-dlp to support a broad range of public media pages, including the sources listed above. A particular post may still be unavailable because of its privacy, region, account, or platform restrictions.</p></details>
-          <details><summary>Will every audio download be MP3?<span aria-hidden="true">+</span></summary><p>No. MP3 is offered when the server can convert the source audio. Otherwise, the original audio format is identified before you download.</p></details>
-          <details><summary>Where does the file go?<span aria-hidden="true">+</span></summary><p>Your browser handles the download and uses its normal download location or save prompt.</p></details>
-          <details><summary>Can I download private content?<span aria-hidden="true">+</span></summary><p>No. GI LINK is intended for public content you have permission to download. It does not provide access to private posts.</p></details>
+          <details open><summary>Which links can I use?<span aria-hidden="true">+</span></summary><p>GI LINK uses yt-dlp to support a broad range of public media pages, including YouTube, Instagram, TikTok, Facebook, X, Reddit, Pinterest, Vimeo, and SoundCloud. A particular post may still be unavailable because of its privacy, region, account, or platform restrictions.</p></details>
+          <details><summary>Will every audio download be MP3?<span aria-hidden="true">+</span></summary><p>MP3 is offered whenever FFmpeg conversion is available on the server. If FFmpeg is unavailable or the source is already an efficient audio container such as M4A or Opus, GI LINK labels the exact file extension before your download starts.</p></details>
+          <details><summary>How does playlist-to-MP3 merging work?<span aria-hidden="true">+</span></summary><p>Paste a public YouTube playlist URL and choose the merged MP3 option. Each track is converted to consistent 44.1 kHz stereo MP3 frames and combined into one continuous MP3 file in your browser.</p></details>
+          <details><summary>Where does the file go?<span aria-hidden="true">+</span></summary><p>Your browser handles the download and uses its normal Downloads folder or save prompt. GI LINK removes temporary server files immediately after streaming.</p></details>
+          <details><summary>Can I download private content?<span aria-hidden="true">+</span></summary><p>No. GI LINK is intended strictly for public content you have permission to download. It does not bypass login walls, paywalls, or private account restrictions.</p></details>
         </div>
       </div>
     </section>
@@ -257,6 +295,56 @@ def _information_page(title: str, eyebrow: str, intro: str, sections: str) -> st
     </div>
   </main>
 """
+
+
+def get_guides_html() -> str:
+    return _information_page(
+        "Media formats, audio bitrates, and troubleshooting.",
+        "GI LINK GUIDES",
+        "A practical reference for choosing video containers, understanding audio bitrates, merging playlists, and diagnosing public link errors.",
+        """
+      <section>
+        <h2>1. Video Containers &amp; Stream Types (MP4 vs. WebM)</h2>
+        <p>Most online video platforms deliver media in two ways: progressive streams (where video and audio are already combined into one file, typically up to 360p or 720p) and adaptive streams (where high-definition video such as 1080p is stored separately from the audio track).</p>
+        <ul>
+          <li><strong>MP4 (H.264 + AAC):</strong> Recommended for iPhone, iPad, Android, Windows, macOS, and editing software. GI LINK prioritizes MP4 whenever a compatible stream or FFmpeg muxing is available.</li>
+          <li><strong>WebM (VP9 / AV1 + Opus):</strong> Efficient compression used by modern web browsers, though older mobile players and video editors may require conversion.</li>
+          <li><strong>Progressive fallback:</strong> If FFmpeg muxing is unavailable for a specific request, GI LINK falls back to a progressive stream that includes both picture and sound so you never receive a silent video.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>2. Audio Formats &amp; Bitrate Guide (MP3, M4A, Opus)</h2>
+        <p>Choosing the right audio format depends on whether you prioritize universal compatibility or minimal file size:</p>
+        <ul>
+          <li><strong>MP3 (128–192 kbps):</strong> Plays on virtually every car stereo, phone, smart speaker, and legacy media player. At 128–192 kbps CBR/VBR, spoken word, podcasts, lectures, and music sound clear while keeping file sizes manageable.</li>
+          <li><strong>M4A (AAC):</strong> Native audio format for Apple devices and modern YouTube audio streams. Offers slightly better efficiency than MP3 at the same bitrate.</li>
+          <li><strong>Opus / WebM:</strong> High-efficiency open audio codec ideal for modern browsers and VLC, often delivering crisp speech at lower bitrates.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>3. Merging a Playlist into One Continuous MP3</h2>
+        <p>For lectures, study series, or music mixes published as a public YouTube playlist, downloading dozens of individual files can be inconvenient. GI LINK supports playlist-to-single-MP3 merging:</p>
+        <ul>
+          <li>Paste the playlist URL (for example, a link containing <code>/playlist?list=...</code>) and select <strong>Full Playlist as Single MP3</strong>.</li>
+          <li>Each track is fetched sequentially and normalized to identical 44.1 kHz stereo 128 kbps MP3 frames without conflicting per-track headers.</li>
+          <li>If an individual video in a large playlist is private or removed, it is skipped automatically while the remaining tracks are combined into one clean <code>.mp3</code> download.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>4. Troubleshooting Common Link Errors</h2>
+        <p>When a public URL fails to load, the cause is usually on the source platform rather than your browser:</p>
+        <ul>
+          <li><strong>Private or login-gated posts:</strong> Content that requires signing in, age verification, or follower approval cannot be accessed without authorization.</li>
+          <li><strong>Cloud rate limits &amp; bot checks:</strong> Major platforms sometimes throttle requests coming from shared cloud server IPs. Waiting a few minutes or testing a direct canonical link often helps.</li>
+          <li><strong>Invalid or shortened URLs:</strong> Copy the full <code>https://</code> share link directly from the address bar or share sheet, and ensure no extra text is attached after the URL.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>5. Responsible Use &amp; Creator Rights</h2>
+        <p>GI LINK is a technical utility for saving publicly accessible media that you created, licensed, or otherwise have permission to archive offline. Always respect creator copyrights, attribution requirements, and the terms of service of the source platform.</p>
+      </section>
+""",
+    )
 
 
 def get_about_html() -> str:

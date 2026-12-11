@@ -114,7 +114,7 @@ class TestHealthAndMetadata(unittest.TestCase):
         self.assertIn("GI LINK", html)
 
     def test_policy_pages(self):
-        for path in ["/about", "/privacy", "/terms", "/dmca", "/contact"]:
+        for path in ["/guides", "/about", "/privacy", "/terms", "/dmca", "/contact"]:
             status, _, body = asyncio.run(asgi_request("GET", path))
             self.assertEqual(status, 200, f"Page {path} returned status {status}")
             self.assertIn("GI LINK", body.decode("utf-8"))
