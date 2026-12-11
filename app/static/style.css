@@ -49,7 +49,7 @@ img { display: block; max-width: 100%; }
 .header-inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 780; letter-spacing: -.055em; white-space: nowrap; }
 .brand-light { font-weight: 520; }
-.brand-icon { flex: 0 0 31px; width: 31px; height: 31px; border-radius: 9px; object-fit: cover; }
+.brand-icon { flex: 0 0 31px; width: 31px; height: 31px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 50%; object-fit: cover; }
 .primary-nav { display: flex; align-items: center; gap: clamp(18px, 2.7vw, 34px); color: var(--ink-soft); font-size: 13px; font-weight: 550; }
 .primary-nav a, .footer-nav a { transition: color var(--ease); }
 .primary-nav a:hover, .footer-nav a:hover { color: var(--brand); }
